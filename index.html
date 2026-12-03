@@ -7063,15 +7063,15 @@
   // (the company's estimate), paused = not taking cards when checked (its last posted price is kept),
   // usual = what Pokémon Vault assumes for that company until you choose a level.
   const GRADING_FEE_TABLE = {
-    PSA: {checked: "2026-11-19", source: "https://www.psacard.com/services/tradingcardgrading",
-      note: "Value reopened on October 29, 2026 at $39.99 (it was $32.99), and the Standard and Priority waits came down. Value Bulk is still paused (it is for Collectors Club members only). Value Plus and Value Max are no longer on PSA's price page; their last posted prices (February 2026) are kept here.",
+    PSA: {checked: "2026-12-03", source: "https://www.psacard.com/services/tradingcardgrading",
+      note: "Value reopened on October 29, 2026 at $39.99 (it was $32.99), and the waits have come down since. Value Bulk (called Collectors Club on PSA's page, $31.99) is for Collectors Club members only and PSA's update page still says it is paused. Value Plus and Value Max are no longer on PSA's price page; their last posted prices (February 2026) are kept here.",
       levels: [
-        {name: "Value Bulk", fee: 24.99, max: 500, days: "", paused: true, note: "20 cards or more, Collectors Club members only"},
-        {name: "Value", fee: 39.99, max: 500, days: "90–100"},
+        {name: "Value Bulk", fee: 31.99, max: 500, days: "90–110", paused: true, note: "15 cards or more, Collectors Club members only"},
+        {name: "Value", fee: 39.99, max: 500, days: "75–85"},
         {name: "Value Plus", fee: 49.99, max: 500, days: "45", paused: true, note: "not on PSA's page now"},
         {name: "Value Max", fee: 64.99, max: 1000, days: "35", paused: true, note: "not on PSA's page now"},
-        {name: "Standard", fee: 59.99, max: 1000, days: "70–80", usual: true},
-        {name: "Priority", fee: 79.99, max: 1500, days: "50–60"},
+        {name: "Standard", fee: 59.99, max: 1000, days: "60–70", usual: true},
+        {name: "Priority", fee: 79.99, max: 1500, days: "40–50"},
         {name: "Express", fee: 199, max: 2500, days: "20–30"},
         {name: "Super Express", fee: 349, max: 5000, days: "10–15"},
         {name: "Premier", fee: 599, max: 10000, days: "7–10"}]},
@@ -7082,7 +7082,7 @@
         {name: "Standard", fee: 34.95, max: null, days: "45", paused: true},
         {name: "Express", fee: 79.95, max: null, days: "15", usual: true},
         {name: "Priority", fee: 124.95, max: null, days: "5", paused: true, note: "not on the temporary form"}]},
-    CGC: {checked: "2026-11-19", source: "https://www.cgcgrading.com/submit/services/",
+    CGC: {checked: "2026-12-03", source: "https://www.cgcgrading.com/submit/services/",
       note: "No membership needed; CGC's paid memberships take 10 to 20% off. Every level was open when checked.",
       levels: [
         {name: "Bulk Economy", fee: 17, max: 500, days: "150", note: "25 cards or more"},
@@ -7102,8 +7102,8 @@
         {name: "Expedited (to $50,000)", fee: 1000, max: 50000, days: "2–3"},
         {name: "Expedited (to $100,000)", fee: 2000, max: 100000, days: "2–3"},
         {name: "Expedited (over $100,000)", fee: 3750, max: null, days: "2–3", note: "plus $375 for each $10,000 over $100,000"}]},
-    TAG: {checked: "2026-10-08", source: "https://taggrading.com/pages/pricing",
-      note: "TAG's price page shows no prices right now. A banner on it says \"Limited reopening is here\": TAG is taking submissions in limited batches, not all the time. Basic, Standard and Express were paused on Oct 8 and we couldn't confirm they have opened since (TAG gives no details on the page), so check TAG's submit page before you plan around them. Priority and Walkthrough have limited slots; their prices are from Oct 8.",
+    TAG: {checked: "2026-12-03", source: "https://taggrading.com/pages/pricing",
+      note: "TAG's price page still shows no prices (looked again on Dec 3). A banner on it says \"Limited reopening is here\": TAG is taking submissions in limited batches, not all the time. Basic, Standard and Express were paused on Oct 8 and we couldn't confirm they have opened since (TAG gives no details on the page), so check TAG's submit page before you plan around them. Priority and Walkthrough have limited slots; their prices are from Oct 8.",
       levels: [
         {name: "Basic", fee: null, max: 300, days: "75+", paused: true},
         {name: "Standard", fee: null, max: 500, days: "45", paused: true},

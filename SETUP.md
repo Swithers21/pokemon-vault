@@ -229,7 +229,7 @@ personal app: click **Continue**.
 - **Get it graded** (in a card's details): links to start a submission at PSA, Beckett, CGC, SGC and TAG, the card's
   details to paste into their form, and tracking while it's away ("I sent it", then "It's back" with the grade).
 - **Grading fees** (Settings): each company's price list (PSA, Beckett, CGC, SGC, TAG) is built in, as read on their
-  sites (PSA and CGC on Nov 19, 2026; Beckett, SGC and TAG on Oct 8: Beckett and SGC turn away automated readers and TAG's page shows no prices, so those three could not be looked at again; each company's line in Settings says when it was checked) (`GRADING_FEE_TABLE` in `index.html`: level, fee, declared-value cap, business days, paused).
+  sites (PSA, CGC and TAG on Dec 3, 2026; Beckett and SGC on Oct 8: they turn away automated readers, so those two could not be looked at again; TAG's page shows no prices, so its fees are from Oct 8; each company's line in Settings says when it was checked) (`GRADING_FEE_TABLE` in `index.html`: level, fee, declared-value cap, business days, paused).
   Pick the service level you use and its fee fills in; until then each company's usual level is assumed (PSA Standard
   $59.99, Beckett Express $79.95, CGC Economy $20, SGC Standard $50, TAG Priority $149). A fee you type wins. Add
   shipping per card. Worth grading lets you pick the company to estimate with, each card's details show every
