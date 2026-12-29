@@ -1,0 +1,8 @@
+name: One-off check of the live card list
+on: workflow_dispatch
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -u .github/diag/verify_live.py
