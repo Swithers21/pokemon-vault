@@ -18,6 +18,7 @@ import harness  # noqa: E402
 import test_core  # noqa: F401,E402
 import test_features  # noqa: F401,E402
 import test_chinese  # noqa: F401,E402
+import test_unnumbered  # noqa: F401,E402
 
 
 def main():

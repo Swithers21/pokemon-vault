@@ -17,8 +17,10 @@ GROUPS = [  # id, name, abbreviation, published, 1 for a Japanese set
     [9003, "Base Set", "BS", "1999-01-09T00:00:00", 0],
     [9004, "SV2a: Pokemon Card 151", "SV2a", "2023-06-16T00:00:00", 1],
     [9005, "SVP Black Star Promos", "SVP", "2023-03-31T00:00:00", 0],
+    [9006, "Miscellaneous Cards & Products", "MCAP", "2026-12-28T00:00:00", 0],
+    [9007, "Unnumbered Promotional cards", "", "2026-12-28T00:00:00", 1],   # (Japanese promos TCGplayer lists with no card number and a rarity of "None")
 ]
-RARITIES = ["", "Common", "Uncommon", "Rare", "Holo Rare", "Double Rare", "Illustration Rare", "Special Illustration Rare", "Promo"]
+RARITIES = ["", "Common", "Uncommon", "Rare", "Holo Rare", "Double Rare", "Illustration Rare", "Special Illustration Rare", "Promo", "None"]
 SUBTYPES = ["Normal", "Holofoil", "Reverse Holofoil", "1st Edition", "1st Edition Holofoil", "Unlimited", "Unlimited Holofoil"]
 CARD_TYPES = ["Lightning", "Fire", "Psychic", "Grass", "Water", "Trainer", "Energy", "Colorless"]
 STAGES = ["Basic", "Stage 1", "Stage 2", "Basic ex"]
@@ -60,6 +62,12 @@ CARDS = [
     (3, "Pikachu", "025/165", "Common", None, None, [("Normal", 0.35, 0.20, 0.35, 0.35, 0.35)]),
     (3, "Charizard ex", "006/165", "Double Rare", None, None, [("Holofoil", 5.00, 4.00, 5.00, 5.00, 5.00)]),
     (4, "Pikachu with Grey Felt Hat", "SVP085", "Promo", "Lightning", "Basic", [("Holofoil", 55.00, 30.00, 54.00, 52.00, 50.00)]),
+    # cards with no printed number (the updater counts them as cards, not sealed products)
+    (5, "Ancient Mew", "1", "Promo", "Psychic", "Basic", [("Normal", 12.00, 9.00, 12.00, 12.00, 11.00)]),
+    (6, "Ancient Mew (The Power of One movie pamphlet)", "", "None", "Psychic", "Basic", [("Normal", 25.00, 18.00, 25.00, 24.00, 22.00)]),
+    (6, "Ancient Mew (Nintedo Error Print)", "", "None", "Psychic", "Basic", [("Normal", 40.00, 30.00, 40.00, 40.00, 40.00)]),
+    (6, "Fire Energy", "", "None", "Energy", None, [("Normal", 0.50, 0.20, 0.50, 0.50, 0.50)]),
+    (5, "Pikachu V Showcase Card", "", "Promo", "Lightning", "Basic", []),   # (a card with no price at all)
 ]
 
 # (group index, name, price market, low)

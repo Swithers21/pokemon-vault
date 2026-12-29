@@ -49,6 +49,10 @@ jobs:
         if: github.event_name != 'schedule'
         run: python tests/test_zh_update.py
 
+      - name: Try the TCGplayer card list updater against pretend TCGCSV pages
+        if: github.event_name != 'schedule'
+        run: python tests/test_tcgplayer_update.py
+
       - name: Get a browser for the tests
         run: |
           python -m pip install --quiet playwright

@@ -122,7 +122,8 @@ def pokemon_goals(browser, kind):
         jp = page.evaluate("CardVault.monPrints('Pikachu', 'jp').length")
         en = page.evaluate("CardVault.monPrints('Pikachu', 'en').length")
         check(jp == 1 and en == len(prints) - 1, "language filter: jp %s en %s of %s" % (jp, en, len(prints)))
-        check(page.evaluate("CardVault.monPrints('Mew', '').map(p => p.name)") == ["Mew ex"], "Mew finds Mew ex only, not Mewtwo")
+        check(sorted(page.evaluate("CardVault.monPrints('Mew', '').map(p => p.name)")) == ["Ancient Mew", "Ancient Mew (Nintedo Error Print)", "Ancient Mew (The Power of One movie pamphlet)", "Mew ex"],
+              "Mew finds Mew ex and the Ancient Mew promos, not Mewtwo")
         base = lambda n: page.evaluate("n => { const p = CardVault.state().catalog.products.find(x => x.name === n); return CardVault.monBase(p); }", n)
         check(base("Detective Pikachu") == "Pikachu" and base("Pikachu ex") == "Pikachu" and base("Charizard ex") == "Charizard", "monBase")
         cands = page.evaluate("CardVault.monCandidates('pika').map(c => c.name)")

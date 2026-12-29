@@ -1708,6 +1708,11 @@
     const cls = /^1st/i.test(ed) ? "ed ed-1st" : "ed";
     return '<span class="' + cls + '">' + esc(ed) + "</span>";
   }
+  // The "number, rarity" line under a card. Some cards (movie and magazine promos, old Japanese promos) have no printed number.
+  const printLine = (p, rarityText) => {
+    const rar = rarityText != null ? rarityText : p.zh ? "" : p.rarity || (p.number ? "rarity unknown" : "");
+    return p.number ? p.number + (rar ? ", " + rar : "") : "No card number" + (rar ? ", " + rar : "");
+  };
   const jpBadge = r => r && !r.sealed && r.language === "Japanese" ? '<span class="ed ed-jp" title="Japanese card">Japanese</span>'
     : r && !r.sealed && r.language === ZH ? '<span class="ed ed-jp" title="Chinese (Simplified) card">Chinese</span>' : "";
   const gradeBadge = g => g ? '<span class="ed ed-grade" title="Graded' + (g.cert ? ", cert " + esc(g.cert) : "") + '">' + esc(gradeLabel(g)) + "</span>" : "";
@@ -2047,6 +2052,7 @@
     const list = map.get(key);
     if (list) list.push(value); else map.set(key, [value]);
   }
+  const NO_RARITY = /^none$/i;   // (TCGplayer's Japanese promos say their rarity is "None")
   function buildCatalog(raw) {
     if (!raw || !Array.isArray(raw.products) || !raw.products.length) return null;
     // (format 5) a set's fifth item is 1 for a Japanese set: TCGplayer lists English and Japanese Pokémon cards separately
@@ -2071,7 +2077,7 @@
         prices[st] = e;
       }
       const p = {id: row[0], group: groups[row[1]] || {id: null, name: "", published: "", jp: false}, name: row[2] || "", number: row[3] || "",
-        rarity: rarities[row[4]] || "", prices, sealed: row[6] === 1};
+        rarity: NO_RARITY.test(rarities[row[4]] || "") ? "" : rarities[row[4]] || "", prices, sealed: row[6] === 1};
       if (row[7] === 1) p.noImg = true;   // (format 4) TCGplayer has no photo of it
       if (row[8] >= 0 && cardTypes[row[8]]) p.ctype = cardTypes[row[8]];   // (format 5) "Fire", "Trainer", "Energy"...
       if (row[9] >= 0 && stages[row[9]]) p.stage = stages[row[9]];         // "Basic", "Stage 1", "VMAX"...
@@ -2084,12 +2090,12 @@
         pushMap(byFirst, firstNumber(p.number), p);
       }
     }
-    rarities.forEach(r => r && rarityLookup.add(r.toLowerCase()));
+    rarities.forEach(r => r && !NO_RARITY.test(r) && rarityLookup.add(r.toLowerCase()));
     const generated = parseDate(raw.generated);
     const h = raw.history || {};
     const day = s => parseDay(s) ? s : null;
     return {generated, builtAt: raw.builtAt || raw.generated || "", groups, products, byId, byNumber, byLoose, byFirst,
-      rarities: rarities.filter(Boolean),
+      rarities: rarities.filter(r => r && !NO_RARITY.test(r)),
       // The TCGplayer price day (UTC, like the updater's snapshot names) and the days the older prices are from.
       priceDay: generated ? utcDay(generated) : null,
       refDays: {m1: day(h.d1), m7: day(h.d7), m30: day(h.d30)}};
@@ -3237,7 +3243,7 @@
       '<span class="sleeve">' + imgTag(productPics(p, "in_400x400"), p.name) + "</span>" +
       '<span class="result-name">' + esc(cleanName(p.name, p.rarity)) + "</span>" +
       '<span class="result-meta">' + esc(p.group.name + groupTag(p.group)) + "</span>" +
-      '<span class="result-meta">' + esc(p.number) + (p.zh ? "" : ", " + esc(p.rarity || "rarity unknown")) + "</span>" +
+      '<span class="result-meta">' + esc(printLine(p)) + "</span>" +
       '<span class="result-price">' + pricesSummary(p) + "</span></button>").join("") + "</div>";
   }
   function wireResults(container, list, onPick) {
@@ -3292,7 +3298,7 @@
   const pickedHeadHTML = (p, backLabel) =>
     '<div class="picked"><span class="sleeve' + (p.sealed ? " boxed" : "") + '">' + imgTag(productPics(p, "in_400x400"), p.name, true) + "</span><div>" +
     "<h3>" + esc(p.sealed ? p.name : cleanName(p.name, p.rarity)) + "</h3><p>" + esc(p.group.name + groupTag(p.group)) + "</p>" +
-    "<p>" + (p.sealed ? esc(KIND_ONE[mkKind(p.name)] || "Sealed product") : esc(p.number) + ", " + esc(p.rarity)) + "</p>" +
+    "<p>" + (p.sealed ? esc(KIND_ONE[mkKind(p.name)] || "Sealed product") : esc(printLine(p, p.rarity))) + "</p>" +
     (backLabel ? '<p style="margin-top:8px"><button type="button" class="link-btn" id="backToSearch">' + esc(backLabel) + "</button></p>" : "") + "</div></div>";
   // "Lightly Played at 85% (Settings): $17.91" when played copies are valued below market.
   function condNote(market, condition) {
@@ -4170,7 +4176,7 @@
       const p = b.product;
       return '<div class="result static"><span class="sleeve"' + foilAttr(p.rarity) + '><span class="mk-rank">#' + (i + 1) + "</span>" + imgTag(productPics(p, "200w"), p.name) + "</span>" +
         '<span class="result-name">' + esc(cleanName(p.name, p.rarity)) + "</span>" +
-        '<span class="result-meta">' + esc(p.number) + ", " + esc(p.rarity || "rarity unknown") + "</span>" +
+        '<span class="result-meta">' + esc(printLine(p)) + "</span>" +
         '<span class="result-price">' + esc(usd(b.price)) + (Object.keys(p.prices).length > 1 ? ' <span class="small">' + esc(b.edition) + "</span>" : "") + "</span>" +
         '<span class="result-actions">' + (owned.get(p.id) ? '<span class="on-list">You have ' + owned.get(p.id) + "</span>" : "") +
         (wanted.has(p.id) ? '<span class="on-list">On want list</span>' : '<button class="btn" type="button" data-mk-want="' + p.id + '">Want</button>') +
@@ -7652,7 +7658,7 @@
         const onList = it.products.some(x => wanted.has(x.id));
         return '<div class="result static"><span class="sleeve">' + imgTag(productPics(p, "200w"), p.name) + "</span>" +
           '<span class="result-name">' + esc(cleanName(p.name, p.rarity)) + "</span>" +
-          '<span class="result-meta">' + esc(p.number) + ", " + esc(rarities.join(" / ") || "rarity unknown") + "</span>" +
+          '<span class="result-meta">' + esc(printLine(p, rarities.join(" / ") || (p.number ? "rarity unknown" : ""))) + "</span>" +
           '<span class="result-price">' + (it.best ? esc(usd(it.best.price)) + (Object.keys(it.best.product.prices).length > 1 ? ' <span class="small">' + esc(it.best.edition) + "</span>" : "")
             : '<span class="small">No recent sales</span>') + "</span>" +
           '<span class="result-actions">' + (onList ? '<span class="on-list">On want list</span>' : '<button class="btn" type="button" data-want="' + p.id + '">Want</button>') +
@@ -9813,7 +9819,7 @@
     return '<div class="result static check-card"><span class="sleeve"' + foilAttr(p.rarity) + ">" + imgTag(productPics(p, "200w"), name) + "</span>" +
       '<span class="result-name">' + esc(name) + "</span>" +
       '<span class="result-meta">' + esc(p.group.name + groupTag(p.group)) + "</span>" +
-      '<span class="result-meta">' + esc(p.number) + ", " + esc(p.rarity || "rarity unknown") + "</span>" + prices + chg + goalsNoteHTML(p, owned) +
+      '<span class="result-meta">' + esc(printLine(p)) + "</span>" + prices + chg + goalsNoteHTML(p, owned) +
       '<span class="result-actions">' + (have ? '<span class="chk-own">You have ' + have + "</span>" : '<span class="on-list">Not in your collection</span>') +
       (wanted.has(p.id) ? '<span class="on-list">On want list</span>' : '<button class="btn" type="button" data-chk-want="' + p.id + '">Want</button>') +
       '<button class="btn" type="button" data-chk-add="' + p.id + '">' + (have ? "Add more" : "Add") + "</button>" +

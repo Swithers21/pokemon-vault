@@ -110,6 +110,11 @@ personal app: click **Continue**.
   Japanese where it is, the Market and the Sets lists have an All / English / Japanese switch, and a card's language is
   filled in for you when you pick it. Korean and other languages aren't included. Chinese is the exception to
   "everything from TCGplayer": see the next item.
+- **Every card TCGplayer lists is tracked**, including old promos that have no printed card number (movie and magazine
+  promos, World Championship decks, My First Battle, old Japanese promos): those show as "No card number". Only sealed
+  products (boxes, packs, code cards) are kept out of the card lists. Each set's list is re-read from TCGplayer once a
+  week, and straight away whenever TCGplayer prices a product the saved list doesn't know. A card TCGplayer doesn't
+  list at all can't be tracked until it does.
 - **Chinese cards (Simplified Chinese)**: TCGplayer has no Chinese Pokémon cards, so these work a little differently.
   - *The card list and pictures*: once a week the daily update reads PriceCharting's public set pages ("Pokemon Chinese
     CSV8C" and so on) and saves each card's set, name, number and picture address in `zh-cards.js` next to the

@@ -49,7 +49,8 @@ from datetime import date, datetime, timedelta, timezone
 
 VERSION = "1.0"
 DATA_FORMAT = 5  # tcgplayer-data.js layout; 2 added the older prices for price history, 3 sealed products, 4 marks products with no photo, 5 adds the language of each set and each card's type and stage
-PRODUCT_LIST_VERSION = 4  # cached set lists; 2 keeps sealed products (booster boxes, tins, decks...) too, 3 notes missing photos, 4 keeps each card's type and stage
+PRODUCT_LIST_VERSION = 5  # cached set lists; 2 keeps sealed products (booster boxes, tins, decks...) too, 3 notes missing photos, 4 keeps each card's type and stage, 5 counts cards with no printed number as cards
+BUILD_VERSION = 2         # bump when the same TCGCSV day should be rebuilt anyway (1: the first version, 2: unnumbered cards are cards)
 BASE_URL = os.environ.get("POKEVAULT_TCGCSV_BASE", "https://tcgcsv.com").rstrip("/")
 # TCGplayer's category IDs: 3 is "Pokemon" (English cards) and 85 is "Pokemon Japan" (Japanese cards). The updater looks
 # both up by name in TCGCSV's category list first, and falls back on these if the list can't be read.
@@ -57,7 +58,7 @@ CATEGORY_EN = int(os.environ.get("POKEVAULT_CATEGORY_EN", "3"))
 CATEGORY_JP = int(os.environ.get("POKEVAULT_CATEGORY_JP", "85"))
 USER_AGENT = "PokemonVault/%s (personal Pokemon card collection tracker)" % VERSION
 PAUSE_SECONDS = float(os.environ.get("POKEVAULT_PAUSE", "0.15"))
-PRODUCT_CACHE_MAX_AGE_DAYS = 30
+PRODUCT_CACHE_MAX_AGE_DAYS = 7   # (a set's card list is also read again at once when today's prices name a card it doesn't have)
 HISTORY_KEEP_ALL_DAYS = 120     # keep every daily snapshot this recent (the website charts each card's price)...
 HISTORY_KEEP_MONTHLY_DAYS = 400  # ...then one per month back this far
 
@@ -184,10 +185,31 @@ def progress(done, total, label):
     sys.stdout.flush()
 
 
+# What TCGplayer writes on a single card besides its number: its type, HP, attacks and so on. Japanese cards call the type
+# "CardType" and the retreat cost "Retreat Cost"; English ones say "Card Type" and "RetreatCost".
+CARD_FIELDS = ("Card Type", "CardType", "HP", "Stage", "Attack 1", "Attack 2", "Attack 3", "Attack 4", "Weakness", "Resistance",
+               "RetreatCost", "Retreat Cost")
+
+
+def is_card(extended, number):
+    """True for a single card, False for a sealed product (booster boxes and packs, Elite Trainer Boxes, tins, decks, code cards...).
+    Most cards have a printed number (TCGplayer's "Number", like "025/198" or "SWSH123"). Some have none (movie and magazine
+    promos, old Japanese promos, deck and tournament cards): those still carry a card type, HP or attacks, or at least a
+    rarity, which a sealed product never has. (A "Code Card" rarity is a digital code, which is sealed.)"""
+    if number:
+        return True
+    if "UPC" in extended:
+        return False   # (only things sold in a store have a barcode)
+    if any(extended.get(field) for field in CARD_FIELDS):
+        return True
+    rarity = extended.get("Rarity", "")
+    return bool(rarity) and rarity.lower() != "code card"
+
+
 def compact_products(results):
     """Every product of a set as [id, name, number, rarity, sealed, no photo, card type, stage]:
-      - a single card has a card number (TCGplayer's "Number", like "025/198" or "SWSH123");
-      - everything else (booster boxes and packs, Elite Trainer Boxes, tins, decks, code cards...) is sealed: 1;
+      - a single card is a card (see is_card), and has a number unless it was printed without one;
+      - everything else is sealed: 1;
       - "no photo" is 1 for a product TCGplayer has no photo of yet (new sets, promos);
       - card type and stage are TCGplayer's own words ("Fire", "Trainer", "Energy"; "Basic", "Stage 1"...), for the deck check."""
     items = []
@@ -199,11 +221,11 @@ def compact_products(results):
         name = (product.get("name") or "").strip()
         if not name:
             continue
-        sealed = 0 if number else 1
+        card = is_card(extended, number)
         no_photo = 1 if product.get("imageCount") == 0 else 0
-        card_type = extended.get("Card Type", "") if number else ""
-        stage = extended.get("Stage", "") if number else ""
-        items.append([int(product["productId"]), name, number, extended.get("Rarity", "") if number else "", sealed, no_photo,
+        card_type = (extended.get("Card Type") or extended.get("CardType") or "") if card else ""
+        stage = extended.get("Stage", "") if card else ""
+        items.append([int(product["productId"]), name, number, extended.get("Rarity", "") if card else "", 0 if card else 1, no_photo,
                       card_type, stage])
     return items
 
@@ -320,7 +342,7 @@ def main():
 
     # (A data file from an older version of this updater is rebuilt, so it gets the price history.)
     if (not force and last_updated and last_updated == state.get("lastUpdated")
-            and state.get("format") == DATA_FORMAT and os.path.exists(OUT_FILE)):
+            and state.get("format") == DATA_FORMAT and state.get("build") == BUILD_VERSION and os.path.exists(OUT_FILE)):
         say("  Already up to date. Your prices are from %s." % friendly_date(last_updated))
         say("  TCGCSV refreshes once a day, so try again tomorrow for newer prices.")
         return 0
@@ -353,6 +375,7 @@ def main():
     rarity_index = {}
     rarities = []
     skipped_sets = 0
+    reread_sets = 0     # sets whose saved card list was read again because the prices named a card it lacked
     missing_in_a_row = 0
     today_prices = {}   # {productId: [(subtype, market, low), ...]}
 
@@ -374,6 +397,7 @@ def main():
             and os.path.exists(cache_path)
         )
         cards = load_json(cache_path, None) if fresh_enough else None
+        from_cache = cards is not None
         if cards is None:
             try:
                 cards = compact_products(
@@ -407,6 +431,28 @@ def main():
             if missing_in_a_row >= 5:
                 raise Throttled()
         time.sleep(PAUSE_SECONDS)
+        # A card can be added to a set without TCGplayer marking the set as changed. If today's prices name a product the saved
+        # list doesn't have, read the list again now rather than leaving the new card out until the list gets old. (A price for
+        # a product that stays missing from TCGplayer's own list is noted, so it doesn't trigger this every day.)
+        priced = {int(row["productId"]) for row in price_results if row.get("productId") is not None}
+        unknown = priced - {item[0] for item in cards}
+        entry = product_state.setdefault(str(group_id), {})
+        if from_cache and unknown - set(entry.get("orphans") or []):
+            try:
+                fresh = compact_products(fetch_json("/tcgplayer/%d/%d/products" % (category, group_id)).get("results"))
+                if fresh:
+                    cards = fresh
+                    save_json(cache_path, cards)
+                    entry = product_state[str(group_id)] = {"modifiedOn": group.get("modifiedOn"), "fetchedAt": now_ts, "v": PRODUCT_LIST_VERSION}
+                    unknown = priced - {item[0] for item in cards}
+                    reread_sets += 1
+            except Missing:
+                pass
+            time.sleep(PAUSE_SECONDS)
+        if unknown:
+            entry["orphans"] = sorted(unknown)
+        else:
+            entry.pop("orphans", None)
         for row in price_results:
             subtype = (row.get("subTypeName") or "").strip() or "Normal"
             # Market price is what cards actually sell for. highPrice is ignored on
@@ -521,6 +567,7 @@ def main():
 
     state["lastUpdated"] = last_updated
     state["format"] = DATA_FORMAT
+    state["build"] = BUILD_VERSION
     state["lastRun"] = now_iso
     state["products"] = product_state
     save_json(STATE_FILE, state)
@@ -535,6 +582,9 @@ def main():
         say("  Price changes are compared with %s." % ", ".join(compared))
     else:
         say("  Price changes will show up after the updater has run on another day.")
+    if reread_sets:
+        say("  (%d %s new cards that TCGplayer hadn't flagged, so %s card list was read again.)"
+            % (reread_sets, "set had" if reread_sets == 1 else "sets had", "its" if reread_sets == 1 else "their"))
     if skipped_sets:
         say("  (%d %s no card list on TCGCSV and %s skipped.)"
             % (skipped_sets, "set had" if skipped_sets == 1 else "sets had",
