@@ -96,7 +96,8 @@ class Browser:
         # nothing outside the local copy is reachable (pictures, fonts, the real text reader): answer those with nothing.
         # PriceCharting is pretended: page.pc_key is the one key it accepts, page.pc_items maps a PriceCharting id to the fields
         # of its answer, and page.pc_calls lists what was asked.
-        page.pc_key, page.pc_items, page.pc_calls = "TESTKEY", {}, []
+        # (page.pc_search is what its search answers with, whatever is asked)
+        page.pc_key, page.pc_items, page.pc_calls, page.pc_search = "TESTKEY", {}, [], []
         def outside(route):
             url = route.request.url
             if url.startswith(base) or url.startswith("data:") or url.startswith("blob:"):
@@ -111,7 +112,7 @@ class Browser:
                     item = page.pc_items.get(int((q.get("id") or ["0"])[0]))
                     status, body = (200, dict(item, status="success")) if item else (404, {"status": "error", "error-message": "No such product"})
                 else:
-                    status, body = 200, {"status": "success", "products": []}
+                    status, body = 200, {"status": "success", "products": page.pc_search}
                 route.fulfill(status=status, headers={"access-control-allow-origin": "*"}, content_type="application/json", body=json.dumps(body))
             else:
                 route.abort()

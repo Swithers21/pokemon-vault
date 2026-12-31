@@ -1,8 +1,0 @@
-name: One-off look at price gaps
-on: workflow_dispatch
-jobs:
-  look:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: python -u .github/diag/price_gaps.py

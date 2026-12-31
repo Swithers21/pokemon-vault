@@ -68,6 +68,7 @@ CARDS = [
     (6, "Ancient Mew (Nintedo Error Print)", "", "None", "Psychic", "Basic", [("Normal", 40.00, 30.00, 40.00, 40.00, 40.00)]),
     (6, "Fire Energy", "", "None", "Energy", None, [("Normal", 0.50, 0.20, 0.50, 0.50, 0.50)]),
     (5, "Pikachu V Showcase Card", "", "Promo", "Lightning", "Basic", []),   # (a card with no price at all)
+    (5, "Mankey", "007", "Promo", "Psychic", "Basic", []),   # (a numbered card TCGplayer has never priced)
 ]
 
 # (group index, name, price market, low)

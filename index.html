@@ -2195,6 +2195,8 @@
 
   // Does TCGplayer give this product any price at all? (Some promos have never had a sale or a listing there.)
   const hasTcgPrice = product => !!product && Object.values(product.prices).some(x => x && (x.market != null || x.low != null));
+  // ...and for the printing this entry is of?
+  const tcgPriced = (r, product) => { const sub = product ? catalogPrice(product, r.edition) : null; return !!sub && (sub.market != null || sub.low != null); };
 
   /* ======================= Prices & totals ======================= */
   // A "shaky" price: TCGplayer's market price (what a card recently sold for) is far above the cheapest copy for sale now,
@@ -2226,6 +2228,9 @@
         from: "saved", date: parseDate(r.snap.date)};
     }
     if (r.manualPrice != null) return {unit: r.manualPrice, kind: "estimate", from: "manual"};
+    // TCGplayer has no price for this card: PriceCharting's ungraded price, looked up with your own key
+    const fb = pcFallback(r);
+    if (fb != null) return {unit: fb, kind: "market", from: "pricecharting", base: fb, fallback: true};
     return {unit: null};
   }
   // TCGplayer's market price reflects Near Mint copies; played copies are valued at a share of it.
@@ -3711,13 +3716,14 @@
         "<span>" + esc(periodLabel(k)) + ": " + changeHTML(sub.market - sub[k], sub[k] > 0 ? (sub.market - sub[k]) / sub[k] : null, true) + "</span>") : [];
       if (changes.length) priceSection += '<div class="changes" aria-label="Market price change for your printing">' + changes.join("") + "</div>";
       priceSection += '<p class="small">From TCGplayer, ' + esc(fmtDate(catalog.generated)) + ". Market price is what the card has recently sold for.</p>" + shakyNoticeHTML(sub, r);
+      if (!tcgPriced(r, product) && pi.from !== "manual") priceSection += '<div id="pcFallbackBox">' + pcFallbackHTML(r, product) + "</div>";
     } else if (pi.from === "saved") {
       priceSection += "<p>" + esc(usd(pi.unit)) + ' <span class="small">from your CSV' + (pi.date ? ", " + esc(fmtDate(pi.date)) : "") + ".</span></p>" +
         (r.productId && !SITE ? '<p class="small">Run update_tcgplayer_data.py for today\'s price.</p>' : "");
     } else if (pi.from === "manual") {
       priceSection += "<p>" + esc(usd(pi.unit)) + ' <span class="small">(your estimate)</span></p>';
     } else {
-      priceSection += '<p class="small">' + (r.productId ? (product && !product.zh && !hasTcgPrice(product) ? "TCGplayer doesn't have a price for this card (no recent sales or listings), so it counts as $0 until you enter your own estimate below." : "No recent TCGplayer sales for this printing.") : "This card isn't linked to a TCGplayer printing, so enter your own estimate below.") + "</p>";
+      priceSection += '<div id="pcFallbackBox">' + pcFallbackHTML(r, product) + "</div>";
     }
     if (r.grade) {
       priceSection += '<p class="price-yours">' + (r.grade.value != null
@@ -3752,7 +3758,7 @@
       cardOnly('<div class="grid-2"><label class="field"><span>Rarity</span><select class="input" id="eRarity">' + options(allRarities(), r.rarity, "Unknown") + "</select></label>" +
       '<label class="field"><span>Price you paid, each</span><input class="input" id="ePaid" type="number" min="0" step="0.01" value="' + (r.paid == null ? "" : r.paid) + '"></label></div>' +
       '') +
-      (r.productId && !(product && product.zh) && hasTcgPrice(product) ? "" : '<label class="field"><span>Value per card in US$ (your estimate' + (r.productId ? "; used while " + (product && product.zh ? "PriceCharting" : "TCGplayer") + " has no price" : "") + ')</span><input class="input" id="eValue" type="number" min="0" step="0.01" value="' + (r.manualPrice == null ? "" : r.manualPrice) + '"></label>') +
+      (r.productId && !(product && product.zh) && tcgPriced(r, product) ? "" : '<label class="field"><span>Value per card in US$ (your estimate' + (r.productId ? "; used while " + (product && product.zh ? "PriceCharting" : "TCGplayer") + " has no price" : "") + ')</span><input class="input" id="eValue" type="number" min="0" step="0.01" value="' + (r.manualPrice == null ? "" : r.manualPrice) + '"></label>') +
       cardOnly('<label class="field"><span>PSA 10 value, if you know it (US$; shown in the PSA 10 view)</span><input class="input" id="eG10" type="number" min="0" step="0.01" placeholder="' +
         esc((psa10Value(r) && psa10Value(r).from !== "yours") ? "now " + usd(psa10Value(r).unit) + (psa10Value(r).from === "estimate" ? " (estimate)" : "") : "") + '" value="' + (r.g10 == null ? "" : r.g10) + '"></label>') +
       locationFieldHTML("eLoc", r.location) +
@@ -3773,7 +3779,11 @@
     if (product && SITE) loadCardHistory(r, product);
     if (!r.sealed && pcOn() && !pcBad() && normNumber(r.number)) {
       const h = pcCache()[pcKey(r)];
-      if (!h || Date.now() - h.t > PC_TTL) pcLookup(r).then(() => { const cur = collection.find(x => x.id === id); if (cur && drawerCtx && drawerCtx.id === id && $("gradedBox")) { $("gradedBox").innerHTML = gradedBoxHTML(cur); if (settings.gradedView || isZhId(cur.productId)) renderSoon(); } if (cur && drawerCtx && drawerCtx.id === id && $("zhPriceBox")) $("zhPriceBox").innerHTML = zhPriceBoxHTML(cur); }).catch(() => {});
+      if (!h || Date.now() - h.t > PC_TTL) pcLookup(r).then(() => { const cur = collection.find(x => x.id === id); if (cur && drawerCtx && drawerCtx.id === id && $("gradedBox")) { $("gradedBox").innerHTML = gradedBoxHTML(cur); if (settings.gradedView || isZhId(cur.productId)) renderSoon(); } if (cur && drawerCtx && drawerCtx.id === id && $("zhPriceBox")) $("zhPriceBox").innerHTML = zhPriceBoxHTML(cur);
+        if (cur && drawerCtx && drawerCtx.id === id && $("pcFallbackBox")) { $("pcFallbackBox").innerHTML = pcFallbackHTML(cur, product); renderSoon(); } }).catch(() => {
+        const cur = collection.find(x => x.id === id);   // (a key that wasn't accepted, or no connection: say so)
+        if (cur && drawerCtx && drawerCtx.id === id && $("pcFallbackBox")) $("pcFallbackBox").innerHTML = pcFallbackHTML(cur, product);
+      });
     } else if (r.sealed && isZhId(r.productId) && pcOn() && !pcBad() && pcStale(r)) {
       pcLookup(r).then(() => { const cur = collection.find(x => x.id === id); if (cur && drawerCtx && drawerCtx.id === id && $("zhPriceBox")) $("zhPriceBox").innerHTML = zhPriceBoxHTML(cur); renderSoon(); }).catch(() => {});
     }
@@ -3940,6 +3950,32 @@
   const pcKnown = r => { const h = pcCache()[pcKey(r)]; return h && h.p ? h.p : null; };
   const pcOn = () => !!(settings.pcToken && settings.pcToken.trim());
   const pcBad = () => !!pc.bad && pc.bad === settings.pcToken;   // (a key that was refused; a new key starts over)
+  // A card TCGplayer gives no price for (no sales or listings: many promos and old Japanese sets), so PriceCharting is asked
+  const tcgUnpriced = r => {
+    if (r.sealed || !r.productId || isZhId(r.productId) || !catalog || !normNumber(r.number)) return false;
+    const prod = catalog.byId.get(r.productId);
+    return !!prod && !tcgPriced(r, prod);
+  };
+  const gapLookups = () => collection.filter(tcgUnpriced);
+  function pcFallback(r) {
+    if (!pcOn() || pcBad() || !tcgUnpriced(r)) return null;
+    const z = pcKnown(r);
+    return z && z.raw != null ? z.raw : null;
+  }
+  const pcFeeds = () => zhLookups().concat(gapLookups());
+  // What the details page says about a card TCGplayer has no price for: PriceCharting's price if there is one, else why not
+  function pcFallbackHTML(r, product) {
+    if (!r.productId) return '<p class="small">This card isn\'t linked to a TCGplayer printing, so enter your own estimate below.</p>';
+    const none = product && !hasTcgPrice(product) ? "TCGplayer doesn't have a price for this card (no recent sales or listings)" : "TCGplayer has no price for your printing";
+    const end = ", so it counts as $0 until you enter your own estimate below.";
+    if (!tcgUnpriced(r)) return '<p class="small">' + none + end + "</p>";
+    if (!pcOn()) return '<p class="small">' + none + ". Add a PriceCharting key in Settings and Pokémon Vault will look for a price there (it stays on this device), or enter your own estimate below.</p>";
+    if (pcBad()) return '<p class="small">' + none + ". PriceCharting didn't accept your key (see Settings), so it counts as $0 until you enter your own estimate below.</p>";
+    const z = pcKnown(r);
+    if (z && z.raw != null) return "<p>" + esc(usd(z.raw)) + ' <span class="small">ungraded, from PriceCharting (eBay sales' + (z.vol ? ", about " + plural(Math.round(z.vol), "sale") + " a year" : "") +
+      "), looked up with your key and kept on this device. " + esc(none) + ". Enter your own estimate below to use that instead.</span></p>";
+    return '<p class="small">' + none + (pcCache()[pcKey(r)] ? ", and PriceCharting has no price for it either" + end : ". Checking PriceCharting…") + "</p>";
+  }
   // The Chinese cards you own or want, as lookups (a Chinese card is priced by PriceCharting alone, so these refresh without the PSA 10 view)
   const zhLookups = () => collection.filter(r => isZhId(r.productId)).concat(
     wants.filter(w => isZhId(w.productId)).map(w => ({productId: w.productId, edition: "Normal", name: w.name || "", number: ""})));
@@ -3947,7 +3983,7 @@
   async function refreshGradedPrices(force) {
     if (!pcOn() || pc.refreshing || pcBad()) return 0;
     const graded = collection.filter(r => !r.sealed && !isZhId(r.productId) && normNumber(r.number));
-    const list = zhLookups().concat(settings.gradedView ? graded : []).filter(r => force || pcStale(r));
+    const list = pcFeeds().concat(settings.gradedView ? graded : []).filter(r => force || pcStale(r));
     if (!list.length) return 0;
     pc.refreshing = true;
     let done = 0;
@@ -3992,7 +4028,7 @@
   function zhRefreshSoon() {
     if (!pcOn() || pcBad() || pc.refreshing) return;
     clearTimeout(zhEnsureTimer);
-    zhEnsureTimer = setTimeout(() => { if (zhLookups().some(pcStale)) refreshGradedPrices(); }, 1500);
+    zhEnsureTimer = setTimeout(() => { if (pcFeeds().some(pcStale)) refreshGradedPrices(); }, 1500);
   }
   // Without a key PriceCharting's prices go away from this device (the Chinese cards stay, unpriced)
   function pcForget() {
@@ -10875,8 +10911,8 @@
     loadFeeWatch();
     // Graded prices refresh in the background, about once a day, when online.
     // (Chinese cards are priced by PriceCharting alone, so they refresh whether or not the PSA 10 view is on)
-    setTimeout(() => { if (settings.gradedView || zhLookups().length) refreshGradedPrices(); }, 2500);
-    window.addEventListener("online", () => { if (settings.gradedView || zhLookups().length) refreshGradedPrices(); });
+    setTimeout(() => { if (settings.gradedView || pcFeeds().length) refreshGradedPrices(); }, 2500);
+    window.addEventListener("online", () => { if (settings.gradedView || pcFeeds().length) refreshGradedPrices(); });
     if (loadProblem) toast("Pokémon Vault couldn't read your saved collection, so it started empty. Your backup file wasn't changed: restore it from Settings.", {kind: "error", sticky: true});
     if (!storageOK) toast("This browser is blocking storage, so changes won't be kept after you close the page. Use Export CSV to keep a copy.", {kind: "error", sticky: true});
     if (linked) toast("Linked " + plural(linked, "card") + " to TCGplayer printings by card number.");
@@ -10898,7 +10934,7 @@
     viewBusy, loadNewData, applyNewData, readDataText, dataLoad: () => dataLoad, wantPrice, wantKind, wantSource, gotWant, openWantEdit, tookWant,
     wantFromProduct, upgradeWant, renderWants, csSearch, renderSearch, renderSearchResults, openPriceCard, cs: () => cs, csSetMatches, openSearchSet,
     csSetCode, deckChecks, normCardName, mkLangOK, csHay, csFindSet, renderDecks, renderDeckIdeas, deckKind, scanIndex, productLanguage,
-    showScanResult, scanState: () => scan, shakySub, shakyOf, shakyStats, rapidAdd, renderSummary, pcKnown, zhLookups, pcForget, isZhId, zhInfo};
+    showScanResult, scanState: () => scan, shakySub, shakyOf, shakyStats, rapidAdd, renderSummary, pcKnown, zhLookups, gapLookups, pcForget, isZhId, zhInfo};
 
   document.addEventListener("DOMContentLoaded", init);
 })();

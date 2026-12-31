@@ -115,6 +115,12 @@ personal app: click **Continue**.
   products (boxes, packs, code cards) are kept out of the card lists. Each set's list is re-read from TCGplayer once a
   week, and straight away whenever TCGplayer prices a product the saved list doesn't know. A card TCGplayer doesn't
   list at all can't be tracked until it does.
+- **Cards with no TCGplayer price**: about 4,500 cards (mostly Japanese promos and older Japanese sets) and 1,100 sealed
+  products have never had a sale or listing on TCGplayer, so no price exists to show. For a card you own that has a
+  card number, Pokémon Vault asks PriceCharting for its ungraded price with your own key (Settings; the price stays on
+  your device, like the Chinese ones) and counts that. Your own "Value per card" estimate on the card always wins, and it's
+  the only option for a card with no number or one PriceCharting doesn't list. The "No price" list in Tidy up shows
+  what's still at $0.
 - **Chinese cards (Simplified Chinese)**: TCGplayer has no Chinese Pokémon cards, so these work a little differently.
   - *The card list and pictures*: once a week the daily update reads PriceCharting's public set pages ("Pokemon Chinese
     CSV8C" and so on) and saves each card's set, name, number and picture address in `zh-cards.js` next to the

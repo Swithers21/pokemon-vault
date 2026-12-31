@@ -100,3 +100,71 @@ def no_price_own_value(browser, kind):
         page.wait_for_selector("#editForm")
         check("12.50" in page.inner_text("#drawerBody") and "your estimate" in page.inner_text("#drawerBody"), "the details page should show the estimate")
         no_problems(page)
+
+
+def pc_card(pc_id, name, console, loose, vol=40):
+    """What PriceCharting's search lists for a card (prices are in cents)."""
+    return {"id": pc_id, "product-name": name, "console-name": console, "loose-price": loose, "sales-volume": vol}
+
+
+@test("a card TCGplayer has never priced gets PriceCharting's ungraded price, with your key", phone=True)
+def pricecharting_fills_gap(browser, kind):
+    with browser.page(kind) as page:
+        mankey = product_id(page, "Mankey")
+        pika = product_id(page, "Pikachu", "025/165")
+    seed = {"collection": [record(id="rMan", productId=mankey, name="Mankey", setName="Miscellaneous Cards & Products", number="007", rarity="Promo"),
+                           record(id="rPika", productId=pika, name="Pikachu", setName="SV: Scarlet & Violet 151", number="025/165")]}
+    # no key: nothing is looked up, it counts as $0 and says how to fix that
+    with browser.page(kind, seed=seed) as page:
+        page.evaluate("CardVault.openDetails('rMan')")
+        page.wait_for_selector("#pcFallbackBox")
+        body = page.inner_text("#pcFallbackBox")
+        check("PriceCharting key" in body and "own estimate" in body, "no key: %r" % body)
+        check(page.evaluate("CardVault.gapLookups().map(r => r.id)") == ["rMan"], "only the unpriced card needs a lookup")
+        check(not any("pricecharting" in c for c in page.pc_calls), "nothing should be asked without a key")
+        no_problems(page)
+    # with a key: the price is looked up in the background and used
+    with browser.page(kind, seed=dict(seed, settings={"pcToken": "TESTKEY"})) as page:
+        page.pc_search.append(pc_card(777, "Mankey #7", "Pokemon Miscellaneous Cards & Products", 1850))
+        page.evaluate("CardVault.openDetails('rMan')")
+        page.wait_for_selector("#pcFallbackBox")
+        page.wait_for_function("document.querySelector('#pcFallbackBox').innerText.includes('18.50')", timeout=15000)
+        body = page.inner_text("#pcFallbackBox")
+        check("PriceCharting" in body and "TCGplayer doesn't have a price" in body, "the box: %r" % body)
+        value = page.evaluate("CardVault.state().collection.map(r => r.id)")
+        total = page.evaluate("(() => { const c = CardVault.state().collection; return c.map(r => CardVault.unitValue ? CardVault.unitValue(r) : null); })()")
+        check(any(abs(v - 18.5) < 0.005 for v in total if v), "the total uses it: %s" % total)
+        check(value == ["rMan", "rPika"], "collection: %s" % value)
+        # TCGplayer's own price is never replaced
+        pika = page.evaluate("CardVault.priceInfo(CardVault.state().collection.find(r => r.id === 'rPika'))")
+        check(pika["from"] == "tcgplayer" and pika["unit"] > 0, "a TCGplayer-priced card keeps its price: %s" % pika)
+        # your own estimate wins
+        page.fill("#eValue", "30")
+        page.click("#editForm button[type=submit]")
+        check(abs(page.evaluate("CardVault.unitValue(CardVault.state().collection.find(r => r.id === 'rMan'))") - 30) < 0.005, "your estimate wins")
+        no_problems(page)
+    # a key it doesn't accept: say so, still $0
+    with browser.page(kind, seed=dict(seed, settings={"pcToken": "WRONG"})) as page:
+        page.evaluate("CardVault.openDetails('rMan')")
+        page.wait_for_selector("#pcFallbackBox")
+        page.wait_for_function("document.querySelector('#pcFallbackBox').innerText.includes('accept')", timeout=15000)
+        no_problems(page)
+
+
+@test("those prices are looked up in the background, and PriceCharting having none is said plainly", phone=True)
+def pricecharting_background(browser, kind):
+    with browser.page(kind) as page:
+        mankey = product_id(page, "Mankey")
+    seed = {"collection": [record(id="rMan", productId=mankey, name="Mankey", setName="Miscellaneous Cards & Products", number="007", rarity="Promo")],
+            "settings": {"pcToken": "TESTKEY"}}
+    with browser.page(kind, seed=seed) as page:
+        page.pc_search.append(pc_card(778, "Mankey #7", "Pokemon Miscellaneous Cards & Products", 925))
+        page.wait_for_function("CardVault.priceInfo(CardVault.state().collection[0]).unit === 9.25", timeout=15000)
+        info = page.evaluate("CardVault.priceInfo(CardVault.state().collection[0])")
+        check(info["from"] == "pricecharting", "valued from PriceCharting: %s" % info)
+        no_problems(page)
+    with browser.page(kind, seed=seed) as page:   # (PriceCharting lists nothing for it)
+        page.evaluate("CardVault.openDetails('rMan')")
+        page.wait_for_function("document.querySelector('#pcFallbackBox').innerText.includes('either')", timeout=15000)
+        check(page.evaluate("CardVault.priceInfo(CardVault.state().collection[0]).unit") is None, "still no price")
+        no_problems(page)
