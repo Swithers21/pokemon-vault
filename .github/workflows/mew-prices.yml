@@ -1,0 +1,8 @@
+name: One-off look at Ancient Mew prices
+on: workflow_dispatch
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -u .github/diag/mew_prices.py
