@@ -73,3 +73,30 @@ def sealed_still_sealed(browser, kind):
           return {sealed, found: CardVault.searchByName('elite trainer', 20).items.length}; }""")
         check(any("Elite Trainer Box" in x for x in r["sealed"]) and r["found"] == 0, "sealed products: %s" % r)
         no_problems(page)
+
+
+@test("a card TCGplayer has no price for can be given your own value", phone=True)
+def no_price_own_value(browser, kind):
+    with browser.page(kind) as page:
+        bare = product_id(page, "Pikachu V Showcase Card")        # (TCGplayer has never priced it)
+        priced = product_id(page, "Ancient Mew")                   # (priced)
+    seed = {"collection": [record(id="rBare", productId=bare, name="Pikachu V Showcase Card", setName="Test", number=""),
+                           record(id="rPriced", productId=priced, name="Ancient Mew", setName="Test", number="1")]}
+    with browser.page(kind, seed=seed) as page:
+        total = lambda: page.evaluate("CardVault.state().collection.reduce((s, r) => s + (r.manualPrice || 0), 0)")
+        page.evaluate("CardVault.openDetails('rPriced')")
+        page.wait_for_selector("#editForm")
+        check(page.query_selector("#eValue") is None, "a card TCGplayer prices should not ask for your own value")
+        page.evaluate("CardVault.openDetails('rBare')")
+        page.wait_for_selector("#eValue")
+        body = page.inner_text("#drawerBody")
+        check("doesn't have a price" in body and "own estimate" in body, "no explanation of the missing price: %r" % body[:400])
+        page.fill("#eValue", "12.5")
+        page.click("#editForm button[type=submit]")
+        check(total() == 12.5, "the estimate was not saved: %s" % total())
+        value = page.evaluate("CardVault.state().collection.find(r => r.id === 'rBare').manualPrice")
+        check(value == 12.5, "saved value: %s" % value)
+        page.evaluate("CardVault.openDetails('rBare')")
+        page.wait_for_selector("#editForm")
+        check("12.50" in page.inner_text("#drawerBody") and "your estimate" in page.inner_text("#drawerBody"), "the details page should show the estimate")
+        no_problems(page)

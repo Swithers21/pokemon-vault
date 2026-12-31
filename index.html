@@ -2193,6 +2193,9 @@
     return sub || null;
   }
 
+  // Does TCGplayer give this product any price at all? (Some promos have never had a sale or a listing there.)
+  const hasTcgPrice = product => !!product && Object.values(product.prices).some(x => x && (x.market != null || x.low != null));
+
   /* ======================= Prices & totals ======================= */
   // A "shaky" price: TCGplayer's market price (what a card recently sold for) is far above the cheapest copy for sale now,
   // at least double and at least $5 more. A few unusual sales can hold the market price up for a while, so a card like that
@@ -3714,7 +3717,7 @@
     } else if (pi.from === "manual") {
       priceSection += "<p>" + esc(usd(pi.unit)) + ' <span class="small">(your estimate)</span></p>';
     } else {
-      priceSection += '<p class="small">' + (r.productId ? "No recent TCGplayer sales for this printing." : "This card isn't linked to a TCGplayer printing, so enter your own estimate below.") + "</p>";
+      priceSection += '<p class="small">' + (r.productId ? (product && !product.zh && !hasTcgPrice(product) ? "TCGplayer doesn't have a price for this card (no recent sales or listings), so it counts as $0 until you enter your own estimate below." : "No recent TCGplayer sales for this printing.") : "This card isn't linked to a TCGplayer printing, so enter your own estimate below.") + "</p>";
     }
     if (r.grade) {
       priceSection += '<p class="price-yours">' + (r.grade.value != null
@@ -3749,7 +3752,7 @@
       cardOnly('<div class="grid-2"><label class="field"><span>Rarity</span><select class="input" id="eRarity">' + options(allRarities(), r.rarity, "Unknown") + "</select></label>" +
       '<label class="field"><span>Price you paid, each</span><input class="input" id="ePaid" type="number" min="0" step="0.01" value="' + (r.paid == null ? "" : r.paid) + '"></label></div>' +
       '') +
-      (r.productId && !(product && product.zh) ? "" : '<label class="field"><span>Value per card in US$ (your estimate' + (r.productId ? "; used while PriceCharting has no price" : "") + ')</span><input class="input" id="eValue" type="number" min="0" step="0.01" value="' + (r.manualPrice == null ? "" : r.manualPrice) + '"></label>') +
+      (r.productId && !(product && product.zh) && hasTcgPrice(product) ? "" : '<label class="field"><span>Value per card in US$ (your estimate' + (r.productId ? "; used while " + (product && product.zh ? "PriceCharting" : "TCGplayer") + " has no price" : "") + ')</span><input class="input" id="eValue" type="number" min="0" step="0.01" value="' + (r.manualPrice == null ? "" : r.manualPrice) + '"></label>') +
       cardOnly('<label class="field"><span>PSA 10 value, if you know it (US$; shown in the PSA 10 view)</span><input class="input" id="eG10" type="number" min="0" step="0.01" placeholder="' +
         esc((psa10Value(r) && psa10Value(r).from !== "yours") ? "now " + usd(psa10Value(r).unit) + (psa10Value(r).from === "estimate" ? " (estimate)" : "") : "") + '" value="' + (r.g10 == null ? "" : r.g10) + '"></label>') +
       locationFieldHTML("eLoc", r.location) +
